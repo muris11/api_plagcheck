@@ -1,0 +1,3 @@
+"""
+PlagCheck - Plagiarism Detection System
+"""
