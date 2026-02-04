@@ -1,4 +1,4 @@
-from sqlalchemy import Column, BigInteger, String, DECIMAL, ForeignKey
+from sqlalchemy import Column, BigInteger, String, DECIMAL, ForeignKey, JSON
 from sqlalchemy.dialects.mysql import BINARY
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -20,6 +20,10 @@ class CheckResult(Base):
     check_id = Column(BINARY(16), ForeignKey("checks.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
     plagiarism_score = Column(DECIMAL(5, 2), nullable=False, default=0)
     ai_score = Column(DECIMAL(5, 2), nullable=False, default=0)
+    ai_confidence = Column(String(20), nullable=True)
+    ai_method = Column(String(50), nullable=True)
+    ai_highlights = Column(JSON, nullable=True)
+    ai_sentences = Column(JSON, nullable=True)
     report_html_path = Column(String(500), nullable=True)
     report_pdf_path = Column(String(500), nullable=True)
     

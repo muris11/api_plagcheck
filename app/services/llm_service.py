@@ -240,7 +240,12 @@ ANALYZE step by step, then provide JSON:
         if not sentences:
             return {"scores": [], "error": False}
 
-        prompt = f"""You are an expert AI detector. Score each sentence for AI-likeness (0-100).
+        chunk_size = 30
+        all_scores: List[float] = []
+
+        for start in range(0, len(sentences), chunk_size):
+            chunk = sentences[start:start + chunk_size]
+            prompt = f"""You are an expert AI detector. Score each sentence for AI-likeness (0-100).
 
 SCORING GUIDE:
 - 80-100: Clearly AI (formal vocab, hedging, perfect structure, no personality)
@@ -252,49 +257,64 @@ SCORING GUIDE:
 Check for: formal words, hedging language, AI phrases, lack of contractions, perfect grammar
 
 SENTENCES TO ANALYZE:
-{json.dumps(sentences[:30], ensure_ascii=False)}
+{json.dumps(chunk, ensure_ascii=False)}
 
 Return JSON only: {{"scores": [score1, score2, ...]}}
 Output array length MUST equal input length. Use integers 0-100."""
 
-        response_text = await self._generate(self.model, prompt, fmt="json")
-        if not response_text:
-            return {"scores": [], "error": True}
-        try:
-            parsed = json.loads(response_text)
-            scores = parsed.get("scores", [])
-            if isinstance(scores, list) and len(scores) == len(sentences):
-                return {"scores": scores, "error": False}
-            return {"scores": [], "error": True}
-        except json.JSONDecodeError:
-            return {"scores": [], "error": True}
+            response_text = await self._generate(self.model, prompt, fmt="json")
+            if not response_text:
+                return {"scores": [], "error": True}
+            try:
+                parsed = json.loads(response_text)
+                scores = parsed.get("scores", [])
+                if isinstance(scores, list) and len(scores) == len(chunk):
+                    all_scores.extend([float(s) for s in scores])
+                else:
+                    return {"scores": [], "error": True}
+            except json.JSONDecodeError:
+                return {"scores": [], "error": True}
+
+        return {"scores": all_scores, "error": False}
 
     async def analyze_sentences_multi(self, sentences: List[str]) -> Dict[str, Any]:
         """Score each sentence using multiple models and aggregate for accuracy."""
         if not sentences:
             return {"scores": [], "error": False}
 
+        chunk_size = 30
         model_scores = []
         for model in self._models():
-            prompt = f"""Expert AI detector. Score each sentence 0-100 for AI-likeness.
+            per_model_scores: List[float] = []
+            for start in range(0, len(sentences), chunk_size):
+                chunk = sentences[start:start + chunk_size]
+                prompt = f"""Expert AI detector. Score each sentence 0-100 for AI-likeness.
 
 Guide: 80-100=AI, 60-79=likely AI, 40-59=uncertain, 20-39=likely human, 0-19=human
 Check: formal words, hedging, AI phrases, no contractions, perfect grammar
 
-Sentences: {json.dumps(sentences[:30], ensure_ascii=False)}
+Sentences: {json.dumps(chunk, ensure_ascii=False)}
 
 JSON only: {{"scores": [...]}}. Array length = input length. Integers 0-100."""
 
-            response_text = await self._generate(model, prompt, fmt="json")
-            if not response_text:
-                continue
-            try:
-                parsed = json.loads(response_text)
-                scores = parsed.get("scores", [])
-                if isinstance(scores, list) and len(scores) == len(sentences):
-                    model_scores.append([float(s) for s in scores])
-            except json.JSONDecodeError:
-                continue
+                response_text = await self._generate(model, prompt, fmt="json")
+                if not response_text:
+                    per_model_scores = []
+                    break
+                try:
+                    parsed = json.loads(response_text)
+                    scores = parsed.get("scores", [])
+                    if isinstance(scores, list) and len(scores) == len(chunk):
+                        per_model_scores.extend([float(s) for s in scores])
+                    else:
+                        per_model_scores = []
+                        break
+                except json.JSONDecodeError:
+                    per_model_scores = []
+                    break
+
+            if per_model_scores and len(per_model_scores) == len(sentences):
+                model_scores.append(per_model_scores)
 
         if not model_scores:
             return {"scores": [], "error": True}

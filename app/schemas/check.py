@@ -80,6 +80,7 @@ class CheckResultResponse(BaseModel):
     progress_percent: Optional[int] = None
     ai_score: Optional[float] = None
     ai_confidence: Optional[str] = None  # low, medium, high
+    ai_method: Optional[str] = None
     ai_highlights: List[AIHighlightSchema] = []
     ai_sentences: List[AISentenceSchema] = []
     created_at: datetime

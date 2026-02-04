@@ -149,10 +149,20 @@ async def create_premium_check(
         elif filename.endswith('.pdf'):
             input_type = InputType.PDF
             extracted = extract_text_from_bytes(content, filename)
+            if not extracted:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Failed to extract text from PDF file"
+                )
             text = extracted.strip()
         elif filename.endswith('.docx'):
             input_type = InputType.DOCX
             extracted = extract_text_from_bytes(content, filename)
+            if not extracted:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Failed to extract text from DOCX file"
+                )
             text = extracted.strip()
         else:
             raise HTTPException(
@@ -368,13 +378,20 @@ async def get_premium_check_result(
     
     if check.status == CheckStatusModel.DONE and check.result:
         response.ai_score = float(check.result.ai_score)
-        # Pass overall AI score so highlights are proportional to the detection result
-        highlights = await analyze_ai_highlights(display_text, overall_ai_score=float(check.result.ai_score))
-        response.ai_highlights = [
-            {"start": h["start"], "end": h["end"], "score": h["score"]}
-            for h in highlights
-        ]
-        response.ai_sentences = await analyze_ai_sentences(display_text)
+        response.ai_confidence = check.result.ai_confidence
+        response.ai_method = check.result.ai_method
+        if check.result.ai_highlights:
+            response.ai_highlights = check.result.ai_highlights
+        else:
+            highlights = await analyze_ai_highlights(display_text, overall_ai_score=float(check.result.ai_score))
+            response.ai_highlights = [
+                {"start": h["start"], "end": h["end"], "score": h["score"]}
+                for h in highlights
+            ]
+        if check.result.ai_sentences:
+            response.ai_sentences = check.result.ai_sentences
+        else:
+            response.ai_sentences = await analyze_ai_sentences(display_text)
     
     return response
 

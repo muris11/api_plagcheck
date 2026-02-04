@@ -381,24 +381,21 @@ async def get_check_result(
     # Include results if done
     if check.status == CheckStatusModel.DONE and check.result:
         response.ai_score = float(check.result.ai_score)
-        # Pass overall AI score so highlights are proportional to the detection result
-        highlights = await analyze_ai_highlights(display_text, overall_ai_score=float(check.result.ai_score))
-        response.ai_highlights = [
-            {"start": h["start"], "end": h["end"], "score": h["score"]}
-            for h in highlights
-        ]
-        response.ai_sentences = await analyze_ai_sentences(display_text)
+        response.ai_confidence = check.result.ai_confidence
+        response.ai_method = check.result.ai_method
+        if check.result.ai_highlights:
+            response.ai_highlights = check.result.ai_highlights
+        else:
+            highlights = await analyze_ai_highlights(display_text, overall_ai_score=float(check.result.ai_score))
+            response.ai_highlights = [
+                {"start": h["start"], "end": h["end"], "score": h["score"]}
+                for h in highlights
+            ]
+        if check.result.ai_sentences:
+            response.ai_sentences = check.result.ai_sentences
+        else:
+            response.ai_sentences = await analyze_ai_sentences(display_text)
         
-        # Try to read original text for highlighting
-        if check.extracted_text_path:
-            try:
-                from pathlib import Path
-                text_path = Path(check.extracted_text_path)
-                if text_path.exists():
-                    response.text = text_path.read_text(encoding="utf-8")
-            except Exception as e:
-                print(f"Could not read extracted text: {e}")
-    
     return response
 
 

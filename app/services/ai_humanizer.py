@@ -365,9 +365,22 @@ class AIHumanizer:
             result = await llm_service.humanize_text(text)
             
             if not result.get("error") and result.get("humanized"):
+                humanized = result["humanized"]
+                method = "llm"
+
+                # Post-check: if still AI-like, apply light rule-based pass
+                try:
+                    from app.services.ai_detector import analyze_text
+                    analysis = await analyze_text(humanized)
+                    if analysis.score >= 60:
+                        humanized = self.rule_based.humanize(humanized)
+                        method = "llm+rule"
+                except Exception as exc:
+                    logger.warning(f"[AIHumanizer] Post-check failed: {exc}")
+
                 return {
-                    "humanized": result["humanized"],
-                    "method": "llm",
+                    "humanized": humanized,
+                    "method": method,
                     "model": result.get("model", "unknown"),
                     "error": False
                 }
